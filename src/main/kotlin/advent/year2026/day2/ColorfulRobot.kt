@@ -84,22 +84,31 @@ import advent.meta.readInput
 data class ColorfulRobot(val program: List<Char>, val startingWaypoint: Char = 'r') {
   constructor(input: String) : this(input.toList())
 
+  companion object {
+    private val waypointOrder = listOf('r', 'o', 'y', 'g', 'b', 'v')
+  }
+
   fun distanceTraveled() = (listOf(startingWaypoint) + program)
     .zipWithNext()
     .sumOf { (first, second) -> distanceBetween(first, second) }
 
   private fun distanceBetween(from: Char, to: Char): Int {
-    val waypoints = "roygbvroygbv";
+    val waypoints = waypointOrder + waypointOrder;
     val fromIndex = waypoints.indexOf(from)
-    val toIndex = waypoints.indexOf(to, startIndex = fromIndex + 1)
-    return toIndex - fromIndex;
+    val toIndex = waypoints.subList(fromIndex + 1, waypoints.size).indexOf(to)
+    return toIndex + 1
   }
 
   fun rearranged(): ColorfulRobot {
     // Since we go as far as possible every step, we'll always have all the same instructions sorted together, and
     // always as far into the ordering as possible when we choose the next one.
-    val ordering = "oygbvr";
-    val sorted = program.sortedByDescending { ordering.indexOf(it) }
+    // Rotate the waypoint order list so that the starting waypoint is last, then sort all the instructions by
+    // furthest-into-the-list first.
+    val startingWaypointIndex = waypointOrder.indexOf(startingWaypoint)
+    val rotatedWaypoints = waypointOrder.subList(startingWaypointIndex + 1, waypointOrder.size) +
+            waypointOrder.subList(0, startingWaypointIndex + 1)
+
+    val sorted = program.sortedByDescending { rotatedWaypoints.indexOf(it) }
     return this.copy(program = sorted)
   }
 }
