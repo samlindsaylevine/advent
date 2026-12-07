@@ -18,11 +18,12 @@ class Rational private constructor(val numerator: BigInteger, val denominator: B
     }
 
     fun of(value: Long) = of(value, 1)
+    fun of(value: Int) = of(value.toLong())
   }
 
   operator fun plus(other: Rational) = of(
-          this.numerator * other.denominator + this.denominator * other.numerator,
-          this.denominator * other.denominator
+    this.numerator * other.denominator + this.denominator * other.numerator,
+    this.denominator * other.denominator
   )
 
   operator fun minus(other: Rational) = this + (-1) * other
@@ -31,7 +32,9 @@ class Rational private constructor(val numerator: BigInteger, val denominator: B
 
   override fun toString() = "$numerator/$denominator"
 
-  fun toBigInteger() = if (denominator == BigInteger.ONE) numerator else throw IllegalStateException("$this is not an integer")
+  fun toBigInteger() =
+    if (denominator == BigInteger.ONE) numerator else throw IllegalStateException("$this is not an integer")
+
   override fun toLong() = toBigInteger().toLong()
   override fun toShort() = toLong().toShort()
   override fun toByte() = toLong().toByte()
@@ -61,4 +64,5 @@ class Rational private constructor(val numerator: BigInteger, val denominator: B
 }
 
 operator fun Int.times(rational: Rational) = Rational.of(rational.numerator * this.toBigInteger(), rational.denominator)
-operator fun Long.times(rational: Rational) = Rational.of(rational.numerator * this.toBigInteger(), rational.denominator)
+operator fun Long.times(rational: Rational) =
+  Rational.of(rational.numerator * this.toBigInteger(), rational.denominator)
