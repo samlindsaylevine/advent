@@ -28,9 +28,9 @@ fun <T> Sequence<T>.size() = this.fold(0) { acc, _ -> acc + 1 }
  * A min period can be specified to reduce these false positives.
  */
 fun Sequence<Int>.findLinearRecurrence(
-        minPeriod: Int = 3,
-        maxPeriod: Int = 10_000,
-        printEvery: Int? = null
+  minPeriod: Int = 3,
+  maxPeriod: Int = 10_000,
+  printEvery: Int? = null
 ): LinearRecurrence? {
   val encountered = mutableListOf<Int>()
 
@@ -55,10 +55,10 @@ fun Sequence<Int>.findLinearRecurrence(
 
 
 data class LinearRecurrence(
-        val firstIndex: Int,
-        val period: Int,
-        val deltaPerCycle: Int,
-        val individualValues: List<Int>
+  val firstIndex: Int,
+  val period: Int,
+  val deltaPerCycle: Int,
+  val individualValues: List<Int>
 ) {
   /**
    * Extrapolate forward to predict what the value at the given index will be (by counting cycles).
@@ -69,5 +69,55 @@ data class LinearRecurrence(
       val cycles = (index - firstIndex) / period
       individualValues[((index - firstIndex) % period.toLong()).toInt()] + cycles * deltaPerCycle
     }
+  }
+}
+
+/**
+ * Attempts to find a cycle in the sequence - a repeating set of values.
+ *
+ * This can return false positives; it only looks for two repetitions of the set. If it
+ * reaches the end of the sequence, or does not find any repetitions before reaching the maxPeriod, it returns null.
+ *
+ * A min period can be specified to reduce these false positives.
+ */
+fun <T> Sequence<T>.findCycle(
+  minPeriod: Int = 3,
+  maxPeriod: Int = 10_000,
+  printEvery: Int? = null
+): SequenceCycle<T>? {
+  val encountered = mutableListOf<T>()
+
+  this.forEachIndexed { index, value ->
+    if (printEvery != null && index % printEvery == 0) println("Looking for recurrence at $index")
+    if (index / 3 > maxPeriod) return null
+    encountered.add(value)
+    for (attemptedPeriod in minPeriod..index / 3) {
+      val currentWindow = index - attemptedPeriod + 1
+      val previousWindow = index - 2 * attemptedPeriod + 1
+      val twoAgoWindow = index - 3 * attemptedPeriod + 1
+      if (encountered.slicesMatch(currentWindow, previousWindow, attemptedPeriod) &&
+        encountered.slicesMatch(previousWindow, twoAgoWindow, attemptedPeriod)
+      ) {
+        val values = encountered.slice(twoAgoWindow..index - 2 * attemptedPeriod)
+        return SequenceCycle(index - 3 * attemptedPeriod + 1, attemptedPeriod, values)
+      }
+    }
+  }
+  return null
+}
+
+private fun <T> List<T>.slicesMatch(firstIndex: Int, secondIndex: Int, length: Int): Boolean =
+  (0 until length).all { i ->
+    this[firstIndex + i] == this[secondIndex + i]
+  }
+
+data class SequenceCycle<T>(
+  val firstIndex: Int,
+  val period: Int,
+  val individualValues: List<T>
+) {
+  operator fun get(index: Long): T = when {
+    index < firstIndex -> throw IllegalArgumentException("Can't predict from earlier than first repetition")
+    else -> individualValues[((index - firstIndex) % period.toLong()).toInt()]
   }
 }
