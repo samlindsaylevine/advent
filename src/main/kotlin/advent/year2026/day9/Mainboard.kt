@@ -21,6 +21,8 @@ class Mainboard(
     }
   }
 
+  private val targetLoopLength = (width * height) - tiles.count { it.value == MainboardTile.Obstruction }
+
   override fun toString() = (0 until height).joinToString(separator = "\n") { y ->
     (0 until width).joinToString(separator = "") { x -> tiles[Point(x, y)]?.char?.toString() ?: " " }
   }
@@ -38,9 +40,9 @@ class Mainboard(
       considering.remove(point)
 
       if (newTiles[point] == MainboardTile.DamagedTrace) {
-        val deduction = deduceTrace(point, newTiles)
-        if (deduction != null) {
-          newTiles[point] = deduction
+        val deduction = possibleTraces(point, newTiles)
+        if (deduction.size == 1) {
+          newTiles[point] = deduction.first()
           considering.addAll(point.adjacentNeighbors)
         }
       }
@@ -49,28 +51,61 @@ class Mainboard(
     return Mainboard(newTiles, width = this.width, height = this.height)
   }
 
-  private fun deduceTrace(point: Point, tiles: Map<Point, MainboardTile>): MainboardTile? {
+  // Returns the board filled in to have a single closed loop, or null if this is impossible.
+  fun withSingleClosedLoop(): Mainboard? = this.deduced().findWithClosedLoop()
+
+  private fun findWithClosedLoop(): Mainboard? {
+    val nextOpenTile = this.tiles.filter { it.value == MainboardTile.DamagedTrace }.map { it.key }.firstOrNull()
+    if (nextOpenTile == null) return this
+    val possibilities = possibleTraces(nextOpenTile, this.tiles)
+
+    return possibilities.firstNotNullOfOrNull { possibility ->
+      val newTiles = this.tiles.toMutableMap()
+      newTiles[nextOpenTile] = possibility
+      val possibleBoard = Mainboard(newTiles, width = this.width, height = this.height).deduced()
+
+      val loopLength = possibleBoard.loopLengthStartingAt(nextOpenTile)
+      when (loopLength) {
+        targetLoopLength -> possibleBoard
+        null -> possibleBoard.withSingleClosedLoop()
+        else -> null
+      }
+    }
+  }
+
+  // Returns the length of the loop starting at the given point, or null if there is no loop there at all.
+  private fun loopLengthStartingAt(point: Point): Int? {
+    val tile = tiles[point]
+    if (tile == null || tile.connectedNeighbors.isEmpty()) return null
+    return loopLength(tile.connectedNeighbors.first() + point, point, point, 1)
+  }
+
+  private tailrec fun loopLength(current: Point, previous: Point, start: Point, tileCountSoFar: Int): Int? {
+    if (current == start) return tileCountSoFar
+    val deltaToPrevious = previous - current
+    val tile = tiles[current]
+    if (tile == null || tile.connectedNeighbors.isEmpty()) return null
+    val nextStep = tile.connectedNeighbors.first { it != deltaToPrevious }
+    return loopLength(current + nextStep, current, start, tileCountSoFar + 1)
+  }
+
+  private fun possibleTraces(point: Point, tiles: Map<Point, MainboardTile>): List<MainboardTile> {
     val neighbors = point.adjacentNeighbors
 
     val obstructedNeighbors = neighbors.filter { n ->
       val delta = point - n
       val tile = tiles[n]
       tile == null || (tile != MainboardTile.DamagedTrace && delta !in tile.connectedNeighbors)
-    }.map { it - point }
+    }.map { it - point }.toSet()
     val connectedNeighbors = neighbors.filter { n ->
       val delta = point - n
       val tile = tiles[n]
       tile != null && delta in tile.connectedNeighbors
     }.map { it - point }
 
-    if (connectedNeighbors.size == 2) {
-      return MainboardTile.traceCandidates.first { it.connectedNeighbors.containsAll(connectedNeighbors) }
+    return MainboardTile.traceCandidates.filter {
+      it.connectedNeighbors.containsAll(connectedNeighbors) && (it.connectedNeighbors intersect obstructedNeighbors).isEmpty()
     }
-    if (obstructedNeighbors.size == 2) {
-      return MainboardTile.traceCandidates.first { (it.connectedNeighbors intersect obstructedNeighbors.toSet()).isEmpty() }
-    }
-
-    return null
   }
 
   operator fun contains(point: Point) = (point.x in 0 until width) && (point.y in 0 until height)
@@ -126,4 +161,5 @@ fun main() {
   val mainboard = Mainboard.parse(readInput())
 
   println(mainboard.deduced().printingTime())
+  println(mainboard.withSingleClosedLoop()?.printingTime())
 }
