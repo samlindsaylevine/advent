@@ -19,6 +19,8 @@ class Mainboard(
       }.toMap()
       return Mainboard(tiles, width, height)
     }
+
+    var steps = 0
   }
 
   private val targetLoopLength = (width * height) - tiles.count { it.value == MainboardTile.Obstruction }
@@ -31,9 +33,12 @@ class Mainboard(
     (1 + position.y + 1000 * position.x).toLong() * tile.printTime
   }
 
-  fun deduced(): Mainboard {
+  fun deduced() = deducedReturningAddedPoints().first
+
+  private fun deducedReturningAddedPoints(startByConsidering: Set<Point> = tiles.keys): Pair<Mainboard, Set<Point>> {
     val newTiles = tiles.toMutableMap()
-    val considering = newTiles.map { it.key }.toMutableSet()
+    val considering = startByConsidering.toMutableSet()
+    val added = mutableSetOf<Point>()
 
     while (!considering.isEmpty()) {
       val point = considering.first()
@@ -43,34 +48,81 @@ class Mainboard(
         val deduction = possibleTraces(point, newTiles)
         if (deduction.size == 1) {
           newTiles[point] = deduction.first()
+          added.add(point)
           considering.addAll(point.adjacentNeighbors)
         }
       }
     }
 
-    return Mainboard(newTiles, width = this.width, height = this.height)
+    return Mainboard(newTiles, width = this.width, height = this.height) to added
   }
 
+
   // Returns the board filled in to have a single closed loop, or null if this is impossible.
-  fun withSingleClosedLoop(): Mainboard? = this.deduced().findWithClosedLoop()
+  fun withSingleClosedLoop(): Mainboard? = this.deduced().findWithClosedLoop(
+    Point(1, 0),
+    Point(0, 0),
+    Point(0, 0),
+    1
+  )
 
-  private fun findWithClosedLoop(): Mainboard? {
-    val nextOpenTile = this.tiles.filter { it.value == MainboardTile.DamagedTrace }.map { it.key }.firstOrNull()
-    if (nextOpenTile == null) return this
-    val possibilities = possibleTraces(nextOpenTile, this.tiles)
+  private fun findWithClosedLoop(
+    current: Point,
+    previous: Point,
+    start: Point,
+    tileCountSoFar: Int
+  ): Mainboard? {
+    var previousTarget = previous
+    var target = current
+    var tile = tiles[current]
+    var newTileCount = tileCountSoFar
 
-    return possibilities.firstNotNullOfOrNull { possibility ->
-      val newTiles = this.tiles.toMutableMap()
-      newTiles[nextOpenTile] = possibility
-      val possibleBoard = Mainboard(newTiles, width = this.width, height = this.height).deduced()
+    steps++
+    if (steps % 100 == 0) println(steps)
 
-      val loopLength = possibleBoard.loopLengthStartingAt(nextOpenTile)
-      when (loopLength) {
-        targetLoopLength -> possibleBoard
-        null -> possibleBoard.withSingleClosedLoop()
-        else -> null
+    while (tile != MainboardTile.DamagedTrace) {
+      if (tile == null || tile == MainboardTile.Obstruction) {
+        throw IllegalStateException("Shouldn't be at a non-trace; $tile at $current")
       }
+      if (target == start) {
+        return if (newTileCount == targetLoopLength) this else null
+      }
+
+      val deltaToPrevious = previousTarget - target
+      val nextStep = tile.connectedNeighbors.first { it != deltaToPrevious }
+
+      previousTarget = target
+      target += nextStep
+      newTileCount++
+
+      tile = tiles[target]
     }
+
+    val possibilities = possibleTraces(target, tiles)
+    return possibilities.parallelStream()
+      .map { possibility ->
+        val newTiles = tiles.toMutableMap()
+        newTiles[target] = possibility
+        val deltaToPrevious = previousTarget - target
+        val nextStep = possibility.connectedNeighbors.first { it != deltaToPrevious }
+        val (possibleBoard, deducedPoints) = Mainboard(newTiles, width = this.width, height = this.height)
+          .deducedReturningAddedPoints(startByConsidering = target.adjacentNeighbors)
+        if (possibleBoard.hasUnplaceableTraces()) null else {
+          val loopSize = deducedPoints.firstNotNullOfOrNull { loopLengthStartingAt(it) }
+          when (loopSize) {
+            null -> possibleBoard.findWithClosedLoop(target + nextStep, target, start, newTileCount + 1)
+            targetLoopLength -> possibleBoard
+            else -> null
+          }
+        }
+      }
+      .filter { it != null }
+      .findFirst()
+      .orElse(null)
+  }
+
+  private fun hasUnplaceableTraces() = tiles.any { (location, tile) ->
+    tile == MainboardTile.DamagedTrace && possibleTraces(location, tiles).isEmpty()
   }
 
   // Returns the length of the loop starting at the given point, or null if there is no loop there at all.
@@ -80,7 +132,12 @@ class Mainboard(
     return loopLength(tile.connectedNeighbors.first() + point, point, point, 1)
   }
 
-  private tailrec fun loopLength(current: Point, previous: Point, start: Point, tileCountSoFar: Int): Int? {
+  private tailrec fun loopLength(
+    current: Point,
+    previous: Point,
+    start: Point,
+    tileCountSoFar: Int
+  ): Int? {
     if (current == start) return tileCountSoFar
     val deltaToPrevious = previous - current
     val tile = tiles[current]
@@ -159,7 +216,11 @@ enum class MainboardTile(
 
 fun main() {
   val mainboard = Mainboard.parse(readInput())
-
-  println(mainboard.deduced().printingTime())
-  println(mainboard.withSingleClosedLoop()?.printingTime())
+  try {
+    val deduced = mainboard.deduced()
+    println(deduced.printingTime())
+    println(mainboard.withSingleClosedLoop()?.printingTime())
+  } catch (e: Error) {
+    e.printStackTrace()
+  }
 }
