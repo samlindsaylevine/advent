@@ -116,6 +116,42 @@ LJLJL----J
   }
 
   @Test
+  fun `deduce -- two by four -- fills in corners`() {
+    val input = """
+....
+....
+    """.trimIndent()
+    val mainboard = Mainboard.parse(input)
+
+    val deduced = mainboard.deduced()
+
+    val expected = """
+F..7
+L..J
+    """.trimIndent()
+
+    assertThat(deduced.toString()).isEqualTo(expected)
+  }
+
+  @Test
+  fun `withSingleLoop -- two by four -- fills in board`() {
+    val input = """
+....
+....
+    """.trimIndent()
+    val mainboard = Mainboard.parse(input)
+
+    val deduced = mainboard.deduced(singleLoop = true)
+
+    val expected = """
+F--7
+L--J
+    """.trimIndent()
+
+    assertThat(deduced.toString()).isEqualTo(expected)
+  }
+
+  @Test
   fun `withSingleClosedLoop -- first example -- first result`() {
     val input = """
 ...#..
@@ -127,7 +163,7 @@ L..7..
     """.trimIndent()
     val mainboard = Mainboard.parse(input)
 
-    val withLoop = mainboard.withSingleClosedLoop()
+    val withLoop = mainboard.deduced(singleLoop = true)
 
     val expected = """
 F-7#F7
@@ -156,7 +192,7 @@ L...#...-.
     """.trimIndent()
     val mainboard = Mainboard.parse(input)
 
-    val withLoop = mainboard.withSingleClosedLoop()
+    val withLoop = mainboard.deduced(singleLoop = true)
 
     val expected = """
 F7F-7F7F-7

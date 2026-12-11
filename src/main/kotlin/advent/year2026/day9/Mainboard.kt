@@ -3,6 +3,175 @@ package advent.year2026.day9
 import advent.meta.readInput
 import advent.utils.Point
 
+/**
+ * --- Day 9: Peaceful Parlor ---
+ * The Elves don't actually need a shipment of anything from this ice cream parlor. They just wanted to stop for ice
+ * cream.
+ * You all head inside and start to order when the staff there politely inform you that their soft serve machine is
+ * currently broken. Seeing the look of dismay on the Elves' faces, you sigh and ask for a screwdriver.
+ * The inside of the machine is a tangled mess of wires. You locate the mainboard and discover that something has
+ * damaged most of the traces! The side with all the components seems fine, so you make a quick sketch of the damaged
+ * side (your puzzle input).
+ * The mainboard uses an unusual design; everything is aligned to a grid. Each position on the grid contains one of the
+ * following tiles:
+ *
+ * # is an obstruction; no traces can pass through this tile.
+ * . is a damaged trace. A trace clearly was supposed to be here, but you can't tell what shape it needs to be.
+ * | is a vertical trace. It connects to the tiles above and below it.
+ * - is a horizontal trace. It connects to its left and right.
+ * The last four types of tiles are all corner-shaped traces:
+ *
+ * F connects to the tile below it and the tile to the right.
+ * 7 connects to the tile below it and the tile to the left.
+ * L connects to the tile above it and the tile to the right.
+ * J connects to the tile above it and the tile to the left.
+ *
+ *
+ * Every tile on this side of the mainboard is supposed to be either an obstruction or a trace; you just need to figure
+ * out what the damaged traces are supposed to be. Fortunately, if you can figure out the traces, the ice cream parlor
+ * has a PCB printer you can use to make a replacement mainboard.
+ * You aren't sure why, but on this side of the mainboard, traces always seem to connect in exactly two directions.
+ * (There are no T-shaped junctions, for example.) With that knowledge, you should be able to work out what some of the
+ * damaged traces must be!
+ * For example:
+ * ...#..
+ * ......
+ * F...F.
+ * L..7..
+ * ......
+ * ...#..
+ *
+ * This mainboard has many damaged traces, but there are a few damaged traces that could only possibly be a single
+ * shape. For instance, the top left corner must be an F shape, since there is no trace above it or to its left:
+ * F..#..
+ * ......
+ * F...F.
+ * L..7..
+ * ......
+ * ...#..
+ *
+ * Similarly, the damaged trace just left of the topmost obstruction must be a 7 shape, since it can't connect to
+ * anything above it, nor can it connect to an obstruction:
+ * F.7#..
+ * ......
+ * F...F.
+ * L..7..
+ * ......
+ * ...#..
+ *
+ * Now, there is enough information to deduce the shape of the trace between those two: it must be a - shape, since
+ * there are already two adjacent traces connecting to it:
+ * F-7#..
+ * ......
+ * F...F.
+ * L..7..
+ * ......
+ * ...#..
+ *
+ * Continuing in this way, deduce the shape of as many of the damaged traces as you can. In this example, you would end
+ * up with this:
+ * F-7#F7
+ * L.....
+ * F..JF.
+ * L..7..
+ * F.....
+ * L-J#LJ
+ *
+ * The Elves are worried about how long the new mainboard will take to print. Each trace requires a different number of
+ * microseconds to print:
+ *
+ * | takes 2 microseconds to print.
+ * - takes 3 microseconds to print.
+ * F takes 5 microseconds to print.
+ * 7 takes 7 microseconds to print.
+ * L takes 11 microseconds to print.
+ * J takes 13 microseconds to print.
+ *
+ * However, these are only the base print times; to find the actual print time of a tile, you need to multiply the base
+ * print time by the tile's position factor. The position factor starts at 1; it goes up by 1 for each tile between
+ * this tile and the top edge of the board, and it goes up by 1000 for each tile between this tile and the left edge of
+ * the board.
+ * So, the print time of a tile in the top-left corner would be multiplied by a position factor of 1 (1 + 0 + 0),
+ * whereas the print time of a tile in the bottom-right corner of a board which is 26 tiles tall and 3 tiles wide would
+ * be multiplied by a position factor of 2026 (1 + 25 + 2000). (If that bottom-right tile were a J shape, it would take
+ * a total of 26338 microseconds (13 * 2026) to print that one trace.)
+ * You can estimate how long the new mainboard will take to print by adding up the print time of all of the traces you
+ * know about so far. (Don't add any time for obstructions or for damaged traces that you can't deduce the shape of.)
+ * In the above example, counting the undamaged traces and the traces that you can deduce must be a specific shape, the
+ * total print time would be 290521 microseconds.
+ * This tiny mainboard would take 50104 microseconds to print:
+ * F-7
+ * |#|
+ * L-J
+ *
+ * This larger mainboard has a lot of damaged traces:
+ * ..........
+ * .|.F..|...
+ * ..|....-..
+ * ...L.F-..J
+ * L...#...-.
+ * .....-...|
+ * ..7#L..|..
+ * |.........
+ * ..||..-.-.
+ * ..........
+ *
+ * After deducing the shapes of as many traces as possible, this resulting mainboard would take 1853455 microseconds to
+ * print:
+ * F7F-.....7
+ * |||F..|L..
+ * ..||FJL-..
+ * ...LJF-..J
+ * L..7#L..-7
+ * F..JF-.F7|
+ * |F7#L..|||
+ * |||F...JLJ
+ * ||||..---7
+ * LJLJL----J
+ *
+ * Deduce the shapes of as many damaged traces as you can on the soft serve machine's mainboard. How many microseconds
+ * would it take to print a partially-repaired mainboard with as many traces as you can deduce?
+ *
+ * --- Part Two ---
+ * It still isn't clear where the remaining damaged traces need to go, so you analyze the components on the other side
+ * of the mainboard. After some careful scrutiny (and accidentally poking yourself at least once with a particularly
+ * sharp bit of wire), you determine that the machine will only function if every trace on the board forms a single
+ * connected circuit.
+ * You'll need to deduce the shape of every damaged trace on the board so that all of the traces form a single giant
+ * closed loop. Consider again where the first example from above left off:
+ * F-7#F7
+ * L.....
+ * F..JF.
+ * L..7..
+ * F.....
+ * L-J#LJ
+ *
+ * You can repair the rest of the damaged traces to make a single closed loop like this:
+ * F-7#F7
+ * L7|FJ|
+ * FJLJFJ
+ * L7F7L7
+ * FJ|L7|
+ * L-J#LJ
+ *
+ * Printing the above mainboard would take 662985 microseconds.
+ * The larger example mainboard from above can be repaired like this:
+ * F7F-7F7F-7
+ * |||FJ||L7|
+ * ||||FJL-J|
+ * |LJLJF---J
+ * L--7#L---7
+ * F--JF-7F7|
+ * |F7#L7||||
+ * |||F7|LJLJ
+ * |||||L---7
+ * LJLJL----J
+ *
+ * This larger mainboard would take 2663193 microseconds to print.
+ * Figure out how to fully repair every damaged trace in the soft serve machine's mainboard. How many microseconds
+ * would it take to print?
+ *
+ */
 class Mainboard(
   // We'll define positive Y to be downwards.
   val tiles: Map<Point, MainboardTile>,
@@ -19,11 +188,7 @@ class Mainboard(
       }.toMap()
       return Mainboard(tiles, width, height)
     }
-
-    var steps = 0
   }
-
-  private val targetLoopLength = (width * height) - tiles.count { it.value == MainboardTile.Obstruction }
 
   override fun toString() = (0 until height).joinToString(separator = "\n") { y ->
     (0 until width).joinToString(separator = "") { x -> tiles[Point(x, y)]?.char?.toString() ?: " " }
@@ -33,137 +198,77 @@ class Mainboard(
     (1 + position.y + 1000 * position.x).toLong() * tile.printTime
   }
 
-  fun deduced() = deducedReturningAddedPoints().first
-
-  private fun deducedReturningAddedPoints(startByConsidering: Set<Point> = tiles.keys): Pair<Mainboard, Set<Point>> {
+  fun deduced(singleLoop: Boolean = false): Mainboard {
     val newTiles = tiles.toMutableMap()
-    val considering = startByConsidering.toMutableSet()
-    val added = mutableSetOf<Point>()
+    val considering = newTiles
+      .filter { it.value == MainboardTile.DamagedTrace }
+      .map { it.key }
+      .toMutableSet()
 
     while (!considering.isEmpty()) {
       val point = considering.first()
       considering.remove(point)
 
-      if (newTiles[point] == MainboardTile.DamagedTrace) {
-        val deduction = possibleTraces(point, newTiles)
-        if (deduction.size == 1) {
-          newTiles[point] = deduction.first()
-          added.add(point)
-          considering.addAll(point.adjacentNeighbors)
-        }
+      val deduction = deduceTrace(point, newTiles, singleLoop)
+      if (deduction != null) {
+        newTiles[point] = deduction
+        considering.addAll(point.adjacentNeighbors.filter { newTiles[it] == MainboardTile.DamagedTrace })
       }
     }
 
-    return Mainboard(newTiles, width = this.width, height = this.height) to added
+    return Mainboard(newTiles, width = this.width, height = this.height)
   }
 
-
-  // Returns the board filled in to have a single closed loop, or null if this is impossible.
-  fun withSingleClosedLoop(): Mainboard? = this.deduced().findWithClosedLoop(
-    Point(1, 0),
-    Point(0, 0),
-    Point(0, 0),
-    1
-  )
-
-  private fun findWithClosedLoop(
-    current: Point,
-    previous: Point,
-    start: Point,
-    tileCountSoFar: Int
-  ): Mainboard? {
-    var previousTarget = previous
-    var target = current
-    var tile = tiles[current]
-    var newTileCount = tileCountSoFar
-
-    steps++
-    if (steps % 100 == 0) println(steps)
-
-    while (tile != MainboardTile.DamagedTrace) {
-      if (tile == null || tile == MainboardTile.Obstruction) {
-        throw IllegalStateException("Shouldn't be at a non-trace; $tile at $current")
-      }
-      if (target == start) {
-        return if (newTileCount == targetLoopLength) this else null
-      }
-
-      val deltaToPrevious = previousTarget - target
-      val nextStep = tile.connectedNeighbors.first { it != deltaToPrevious }
-
-      previousTarget = target
-      target += nextStep
-      newTileCount++
-
-      tile = tiles[target]
-    }
-
-    val possibilities = possibleTraces(target, tiles)
-    return possibilities.parallelStream()
-      .map { possibility ->
-        val newTiles = tiles.toMutableMap()
-        newTiles[target] = possibility
-        val deltaToPrevious = previousTarget - target
-        val nextStep = possibility.connectedNeighbors.first { it != deltaToPrevious }
-        val (possibleBoard, deducedPoints) = Mainboard(newTiles, width = this.width, height = this.height)
-          .deducedReturningAddedPoints(startByConsidering = target.adjacentNeighbors)
-        if (possibleBoard.hasUnplaceableTraces()) null else {
-          val loopSize = deducedPoints.firstNotNullOfOrNull { loopLengthStartingAt(it) }
-          when (loopSize) {
-            null -> possibleBoard.findWithClosedLoop(target + nextStep, target, start, newTileCount + 1)
-            targetLoopLength -> possibleBoard
-            else -> null
-          }
-        }
-      }
-      .filter { it != null }
-      .findFirst()
-      .orElse(null)
-  }
-
-  private fun hasUnplaceableTraces() = tiles.any { (location, tile) ->
-    tile == MainboardTile.DamagedTrace && possibleTraces(location, tiles).isEmpty()
-  }
-
-  // Returns the length of the loop starting at the given point, or null if there is no loop there at all.
-  private fun loopLengthStartingAt(point: Point): Int? {
-    val tile = tiles[point]
-    if (tile == null || tile.connectedNeighbors.isEmpty()) return null
-    return loopLength(tile.connectedNeighbors.first() + point, point, point, 1)
-  }
-
-  private tailrec fun loopLength(
-    current: Point,
-    previous: Point,
-    start: Point,
-    tileCountSoFar: Int
-  ): Int? {
-    if (current == start) return tileCountSoFar
-    val deltaToPrevious = previous - current
-    val tile = tiles[current]
-    if (tile == null || tile.connectedNeighbors.isEmpty()) return null
-    val nextStep = tile.connectedNeighbors.first { it != deltaToPrevious }
-    return loopLength(current + nextStep, current, start, tileCountSoFar + 1)
-  }
-
-  private fun possibleTraces(point: Point, tiles: Map<Point, MainboardTile>): List<MainboardTile> {
+  private fun deduceTrace(
+    point: Point,
+    tiles: Map<Point, MainboardTile>,
+    singleLoop: Boolean
+  ): MainboardTile? {
     val neighbors = point.adjacentNeighbors
 
     val obstructedNeighbors = neighbors.filter { n ->
       val delta = point - n
       val tile = tiles[n]
       tile == null || (tile != MainboardTile.DamagedTrace && delta !in tile.connectedNeighbors)
-    }.map { it - point }.toSet()
+    }
+    val obstructedNeighborDeltas = obstructedNeighbors.map { it - point }
+
     val connectedNeighbors = neighbors.filter { n ->
       val delta = point - n
       val tile = tiles[n]
       tile != null && delta in tile.connectedNeighbors
-    }.map { it - point }
-
-    return MainboardTile.traceCandidates.filter {
-      it.connectedNeighbors.containsAll(connectedNeighbors) && (it.connectedNeighbors intersect obstructedNeighbors).isEmpty()
     }
+    val connectedNeighborDeltas = connectedNeighbors.map { it - point }
+
+    if (connectedNeighbors.size == 2) {
+      return MainboardTile.traceCandidates.first { it.connectedNeighbors.containsAll(connectedNeighborDeltas) }
+    }
+    if (obstructedNeighbors.size == 2) {
+      return MainboardTile.traceCandidates.first { (it.connectedNeighbors intersect obstructedNeighborDeltas.toSet()).isEmpty() }
+    }
+    if (singleLoop && obstructedNeighbors.size == 1 && connectedNeighbors.size == 1) {
+      val traceEnd = followTraceToEnd(point, connectedNeighbors.first(), tiles)
+      if (traceEnd in neighbors) {
+        val traceEndDelta = traceEnd - point
+        // This trace is effectively an obstruction because connecting to it would close the loop.
+        return MainboardTile.traceCandidates.first {
+          obstructedNeighborDeltas.first() !in it.connectedNeighbors &&
+                  traceEndDelta !in it.connectedNeighbors
+        }
+      }
+    }
+
+    return null
   }
+
+  private tailrec fun followTraceToEnd(previous: Point, current: Point, tiles: Map<Point, MainboardTile>): Point {
+    val tile = tiles[current]
+    if (tile == null || tile == MainboardTile.Obstruction || tile == MainboardTile.DamagedTrace) return current
+    val deltaToPrevious = previous - current
+    val nextDelta = tile.connectedNeighbors.first { it != deltaToPrevious }
+    return followTraceToEnd(current, current + nextDelta, tiles)
+  }
+
 
   operator fun contains(point: Point) = (point.x in 0 until width) && (point.y in 0 until height)
 }
@@ -216,11 +321,8 @@ enum class MainboardTile(
 
 fun main() {
   val mainboard = Mainboard.parse(readInput())
-  try {
-    val deduced = mainboard.deduced()
-    println(deduced.printingTime())
-    println(mainboard.withSingleClosedLoop()?.printingTime())
-  } catch (e: Error) {
-    e.printStackTrace()
-  }
+
+  println(mainboard.deduced().printingTime())
+  // I don't want to talk about why there are three calls here. Sorry, just don't want to talk about it.
+  println(mainboard.deduced(singleLoop = true).deduced(singleLoop = true).deduced(singleLoop = true).printingTime())
 }
