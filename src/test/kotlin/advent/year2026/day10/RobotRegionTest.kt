@@ -59,4 +59,60 @@ class RobotRegionTest {
 
     assertThat(product).isEqualTo(48)
   }
+
+  @Test
+  fun `broadcastInstructionCount -- first reference example -- 21`() {
+    val input = """
+      ###################
+      #@#...#@....#@....#
+      #.#.#.#.###.#.#####
+      #...#.#.#.#.#.#...#
+      #.#####.#.#.#.#.#.#
+      #....S#...#S#...#S#
+      ###################
+    """.trimIndent()
+    val region = RobotRegion.parse(input)
+
+    val product = region.broadcastInstructionCount()
+
+    assertThat(product).isEqualTo(21)
+  }
+
+  @Test
+  fun `broadcastInstructionCount -- second reference example -- 16`() {
+    val input = """
+      #########################
+      #@..#.#@....#@..#.#@....#
+      #.###.#.#####.#.#.#####.#
+      #.....#.#...#.#.#.#.#...#
+      #####.#.#.###.###.#.#.###
+      #....S#....S#....S#....S#
+      #########################
+    """.trimIndent()
+    val region = RobotRegion.parse(input)
+
+    val product = region.broadcastInstructionCount()
+
+    assertThat(product).isEqualTo(16)
+  }
+
+  @Test
+  fun `broadcastInstructionCount -- third reference example -- 34`() {
+    val input = """
+      #########################
+      #@..#...#@....#.#@......#
+      #.#.#.#.#.#####.#.#.#####
+      #.#...#.#.#.....#.#.....#
+      #.#######.#.###.#.#####.#
+      #...#...#.#...#.#.#...#.#
+      #.#.#.###.###.#.#.###.#.#
+      #.#....S#.....#S#...#..S#
+      #########################
+    """.trimIndent()
+    val region = RobotRegion.parse(input)
+
+    val product = region.broadcastInstructionCount()
+
+    assertThat(product).isEqualTo(34)
+  }
 }
